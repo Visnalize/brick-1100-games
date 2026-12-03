@@ -20,6 +20,16 @@ var MAX_HP = 100;
 var MAX_AMMO = 99;
 var START_AMMO = 24;
 
+var CAMPAIGN_FLOORS = 10;
+var STORE_KEY = "grim-bunker";
+
+// What each difficulty changes. hp is added to every monster's health.
+var DIFFICULTIES = [
+  { name: "Easy", dmg: 0.5, hp: -1, speed: 0.85, fire: 0.7, ammo: 36, ammoBox: 10, medkit: 35, keepHp: 60 },
+  { name: "Normal", dmg: 1, hp: 0, speed: 1, fire: 1, ammo: 24, ammoBox: 8, medkit: 25, keepHp: 50 },
+  { name: "Hard", dmg: 1.6, hp: 1, speed: 1.2, fire: 1.35, ammo: 18, ammoBox: 6, medkit: 20, keepHp: 35 },
+];
+
 var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 // ---------------------------------------------------------------- levels
@@ -96,6 +106,228 @@ var LEVELS = [
     ],
   },
 ];
+
+// ---------------------------------------------------------------- generated floors
+/** A small seeded random generator, so a campaign floor is the same every time. */
+function makeRandom(seed) {
+  var a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    var t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * Builds a floor of rooms joined by corridors. `depth` (1 and up) makes it bigger, with more and
+ * tougher monsters. Returns the same shape as a LEVELS entry.
+ */
+function generateFloor(seed, depth, diff) {
+  var rnd = makeRandom(seed);
+  function int(lo, hi) {
+    return lo + Math.floor(rnd() * (hi - lo + 1));
+  }
+  var size = Math.min(32, 16 + depth * 2);
+  var w = size;
+  var h = Math.min(32, size - 2 + int(0, 4));
+  var grid = [];
+  var roomOf = [];
+  var x, y, i;
+  for (y = 0; y < h; y++) {
+    grid.push([]);
+    roomOf.push([]);
+    for (x = 0; x < w; x++) {
+      grid[y].push("#");
+      roomOf[y].push(-1);
+    }
+  }
+
+  // Rooms that do not touch each other
+  var rooms = [];
+  var maxRooms = Math.min(10, 4 + Math.floor(depth / 2));
+  var maxSide = Math.min(8, 5 + Math.floor(depth / 3));
+  for (var tries = 0; tries < 200 && rooms.length < maxRooms; tries++) {
+    var rw = int(3, maxSide);
+    var rh = int(3, maxSide);
+    var rx = int(1, w - rw - 1);
+    var ry = int(1, h - rh - 1);
+    var clash = rooms.some(function (r) {
+      return rx <= r.x + r.w + 1 && rx + rw + 1 >= r.x && ry <= r.y + r.h + 1 && ry + rh + 1 >= r.y;
+    });
+    if (clash) continue;
+    var room = { x: rx, y: ry, w: rw, h: rh, mat: ["#", "%", "+"][int(0, 2)] };
+    room.cx = rx + Math.floor(rw / 2);
+    room.cy = ry + Math.floor(rh / 2);
+    rooms.push(room);
+    for (y = ry; y < ry + rh; y++) {
+      for (x = rx; x < rx + rw; x++) {
+        grid[y][x] = ".";
+        roomOf[y][x] = rooms.length - 1;
+      }
+    }
+  }
+
+  function carve(ax, ay, bx, by) {
+    var horizontalFirst = rnd() < 0.5;
+    var cx = ax;
+    var cy = ay;
+    function dig() {
+      grid[cy][cx] = ".";
+    }
+    function goX() {
+      while (cx !== bx) {
+        cx += bx > cx ? 1 : -1;
+        dig();
+      }
+    }
+    function goY() {
+      while (cy !== by) {
+        cy += by > cy ? 1 : -1;
+        dig();
+      }
+    }
+    if (horizontalFirst) {
+      goX();
+      goY();
+    } else {
+      goY();
+      goX();
+    }
+  }
+
+  if (rooms.length < 2) return generateFloor(seed + 1, depth, diff);
+
+  // Each room joins the nearest earlier one, and deeper floors get a few loops too
+  for (i = 1; i < rooms.length; i++) {
+    var best = 0;
+    var bestD = 1e9;
+    for (var j = 0; j < i; j++) {
+      var d = Math.abs(rooms[i].cx - rooms[j].cx) + Math.abs(rooms[i].cy - rooms[j].cy);
+      if (d < bestD) {
+        bestD = d;
+        best = j;
+      }
+    }
+    carve(rooms[i].cx, rooms[i].cy, rooms[best].cx, rooms[best].cy);
+  }
+  var loops = Math.min(3, Math.floor(depth / 3));
+  for (i = 0; i < loops && rooms.length > 2; i++) {
+    var a = rooms[int(0, rooms.length - 1)];
+    var b = rooms[int(0, rooms.length - 1)];
+    if (a !== b) carve(a.cx, a.cy, b.cx, b.cy);
+  }
+
+  // Pillars in big rooms, kept off the edges so a room can always be walked around
+  rooms.forEach(function (r) {
+    if (r.w < 6 || r.h < 6) return;
+    for (y = r.y + 2; y < r.y + r.h - 2; y += 3) {
+      for (x = r.x + 2; x < r.x + r.w - 2; x += 3) {
+        if (x !== r.cx || y !== r.cy) grid[y][x] = r.mat === "+" ? "%" : "+";
+      }
+    }
+  });
+
+  // Walls take the look of the room they face
+  for (y = 0; y < h; y++) {
+    for (x = 0; x < w; x++) {
+      if (grid[y][x] !== "#") continue;
+      for (var dy = -1; dy <= 1; dy++) {
+        for (var dx = -1; dx <= 1; dx++) {
+          var ny = y + dy;
+          var nx = x + dx;
+          if (ny < 0 || nx < 0 || ny >= h || nx >= w) continue;
+          if (roomOf[ny][nx] !== -1) grid[y][x] = rooms[roomOf[ny][nx]].mat;
+        }
+      }
+    }
+  }
+
+  // Distance in steps from the start, to put the exit far away and keep monsters off the spawn
+  var start = rooms[0];
+  var dist = [];
+  for (y = 0; y < h; y++) {
+    dist.push([]);
+    for (x = 0; x < w; x++) dist[y].push(-1);
+  }
+  var queue = [[start.cx, start.cy]];
+  dist[start.cy][start.cx] = 0;
+  for (var q = 0; q < queue.length; q++) {
+    var c = queue[q];
+    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (s) {
+      var px = c[0] + s[0];
+      var py = c[1] + s[1];
+      if (grid[py][px] !== "." || dist[py][px] !== -1) return;
+      dist[py][px] = dist[c[1]][c[0]] + 1;
+      queue.push([px, py]);
+    });
+  }
+  var exitRoom = rooms[1];
+  rooms.forEach(function (r) {
+    if (r !== start && dist[r.cy][r.cx] > dist[exitRoom.cy][exitRoom.cx]) exitRoom = r;
+  });
+
+  var free = [];
+  for (y = 0; y < h; y++) {
+    for (x = 0; x < w; x++) {
+      var here = dist[y][x];
+      if (here >= 2 && !(x === exitRoom.cx && y === exitRoom.cy)) free.push([x, y, here]);
+    }
+  }
+  for (i = free.length - 1; i > 0; i--) {
+    var k = Math.floor(rnd() * (i + 1));
+    var tmp = free[i];
+    free[i] = free[k];
+    free[k] = tmp;
+  }
+  function take(minDist) {
+    for (var n = 0; n < free.length; n++) {
+      if (free[n][2] >= minDist) return free.splice(n, 1)[0];
+    }
+    return free.length ? free.pop() : null;
+  }
+
+  var enemies = Math.min(24, 5 + Math.round(depth * 1.3));
+  var orbShare = Math.min(0.45, 0.2 + depth * 0.03);
+  var bruteShare = depth >= 4 ? Math.min(0.25, (depth - 3) * 0.04) : 0;
+  var healthSum = 0;
+  for (i = 0; i < enemies; i++) {
+    var spot = take(6);
+    if (!spot) break;
+    var roll = rnd();
+    var kind = roll < bruteShare ? "b" : roll < bruteShare + orbShare ? "o" : "g";
+    grid[spot[1]][spot[0]] = kind;
+    healthSum += Math.max(1, (kind === "b" ? 5 : 2) + diff.hp);
+  }
+  // Enough ammo boxes for every monster, with some misses
+  var boxes = Math.max(1, Math.ceil((healthSum * 1.4 - diff.ammo * 0.5) / diff.ammoBox));
+  var kits = Math.max(1, Math.round(enemies / 4));
+  for (i = 0; i < boxes; i++) {
+    var ammoSpot = take(2);
+    if (ammoSpot) grid[ammoSpot[1]][ammoSpot[0]] = "a";
+  }
+  for (i = 0; i < kits; i++) {
+    var kitSpot = take(4);
+    if (kitSpot) grid[kitSpot[1]][kitSpot[0]] = "h";
+  }
+
+  grid[start.cy][start.cx] = "P";
+  grid[exitRoom.cy][exitRoom.cx] = "X";
+  // Face the way out of the start room
+  var nearest = rooms[1];
+  rooms.forEach(function (r) {
+    if (r === start) return;
+    var dr = Math.abs(r.cx - start.cx) + Math.abs(r.cy - start.cy);
+    if (dr < Math.abs(nearest.cx - start.cx) + Math.abs(nearest.cy - start.cy)) nearest = r;
+  });
+  return {
+    angle: Math.atan2(nearest.cy - start.cy, nearest.cx - start.cx),
+    map: grid.map(function (row) {
+      return row.join("");
+    }),
+  };
+}
 
 // ---------------------------------------------------------------- wall textures
 // Each texel says what line passes through it: H (a row line), V (a column line) or D (a dot).
@@ -356,6 +588,7 @@ var ICONS = {
 
 var KINDS = {
   grunt: { hp: 2, speed: 1.5, size: 0.85, lift: 0 },
+  brute: { hp: 5, speed: 1.1, size: 1.15, lift: 0 },
   orb: { hp: 2, speed: 1.0, size: 0.55, lift: 0.25 },
   medkit: { size: 0.32, lift: 0 },
   ammo: { size: 0.32, lift: 0 },
@@ -375,7 +608,10 @@ var zbuf = new Float32Array(W);
 
 // ---------------------------------------------------------------- state
 var game = {
-  level: 0,
+  mode: "campaign", // or "endless"
+  floor: 1,
+  def: null,
+  runSeed: 1,
   map: [],
   mapW: 0,
   mapH: 0,
@@ -387,6 +623,31 @@ var game = {
 };
 var player = { x: 0, y: 0, angle: 0, hp: MAX_HP, ammo: START_AMMO, cool: 0, flash: 0, hurt: 0, bob: 0 };
 var levelStart = { hp: MAX_HP, ammo: START_AMMO };
+var settings = loadSettings();
+
+function diff() {
+  return DIFFICULTIES[settings.difficulty] || DIFFICULTIES[1];
+}
+
+// Saved in the phone's browser storage: the chosen difficulty and the deepest endless floor on each
+function loadSettings() {
+  var data = { difficulty: 1, best: [0, 0, 0], beaten: [false, false, false] };
+  try {
+    var saved = JSON.parse(window.localStorage.getItem(STORE_KEY) || "null");
+    if (saved) {
+      if (saved.difficulty >= 0 && saved.difficulty <= 2) data.difficulty = saved.difficulty;
+      if (saved.best && saved.best.length === 3) data.best = saved.best;
+      if (saved.beaten && saved.beaten.length === 3) data.beaten = saved.beaten;
+    }
+  } catch (e) {}
+  return data;
+}
+
+function saveSettings() {
+  try {
+    window.localStorage.setItem(STORE_KEY, JSON.stringify(settings));
+  } catch (e) {}
+}
 var held = {};
 var showMap = false;
 var clock = 0;
@@ -408,9 +669,20 @@ function sendGameOver() {
   window.bridge.send(window.parent, { event: "progress", data: { type: "over" } });
 }
 
-function loadLevel(index) {
-  var def = LEVELS[index];
-  game.level = index;
+/** The map for a floor: the handmade ones first in the campaign, then generated ones. */
+function floorDef(mode, floor) {
+  if (mode === "campaign" && floor <= LEVELS.length) return LEVELS[floor - 1];
+  if (mode === "campaign") return generateFloor(floor * 7919 + settings.difficulty * 104729, floor, diff());
+  return generateFloor(game.runSeed + floor * 7919, floor, diff());
+}
+
+function startFloor(floor) {
+  game.floor = floor;
+  game.def = floorDef(game.mode, floor);
+  loadLevel(game.def);
+}
+
+function loadLevel(def) {
   game.map = def.map.map(function (row) {
     return row.split("");
   });
@@ -425,13 +697,13 @@ function loadLevel(index) {
   for (var y = 0; y < game.mapH; y++) {
     for (var x = 0; x < game.mapW; x++) {
       var c = game.map[y][x];
-      var kind = { g: "grunt", o: "orb", h: "medkit", a: "ammo", X: "exit" }[c];
+      var kind = { g: "grunt", o: "orb", b: "brute", h: "medkit", a: "ammo", X: "exit" }[c];
       if (c === "P") {
         player.x = x + 0.5;
         player.y = y + 0.5;
       }
       if (kind) addThing(kind, x + 0.5, y + 0.5);
-      if (c === "g" || c === "o") game.totalEnemies++;
+      if (c === "g" || c === "o" || c === "b") game.totalEnemies++;
       if (!TEXTURES[c]) game.map[y][x] = ".";
     }
   }
@@ -447,14 +719,21 @@ function loadLevel(index) {
 
 function addThing(kind, x, y) {
   var k = KINDS[kind];
-  var t = { kind: kind, x: x, y: y, hp: k.hp || 0, awake: false, dead: false, cool: 1 + Math.random(), atk: 0, flash: 0, walk: 0 };
+  var hp = k.hp ? Math.max(1, k.hp + diff().hp) : 0;
+  var t = { kind: kind, x: x, y: y, hp: hp, awake: false, dead: false, cool: 1 + Math.random(), atk: 0, flash: 0, walk: 0 };
   game.things.push(t);
   return t;
 }
 
-function newGame() {
-  levelStart = { hp: MAX_HP, ammo: START_AMMO };
-  loadLevel(0);
+function newGame(mode) {
+  game.mode = mode;
+  game.runSeed = Math.floor(Math.random() * 1e9);
+  levelStart = { hp: MAX_HP, ammo: diff().ammo };
+  startFloor(1);
+}
+
+function isMonster(t) {
+  return t.kind === "grunt" || t.kind === "orb" || t.kind === "brute";
 }
 
 // ---------------------------------------------------------------- world helpers
@@ -609,7 +888,7 @@ function fire(cam) {
   var best = null;
   var bestDepth = zbuf[W / 2];
   game.things.forEach(function (t) {
-    if (t.dead || (t.kind !== "grunt" && t.kind !== "orb")) return;
+    if (t.dead || !isMonster(t)) return;
     var dx = t.x - player.x;
     var dy = t.y - player.y;
     if (dx * dx + dy * dy < 81) t.awake = true; // the noise wakes nearby monsters
@@ -640,7 +919,7 @@ function hitMonster(t) {
 
 function hurtPlayer(amount) {
   if (!game.playing) return;
-  player.hp = Math.max(0, player.hp - amount);
+  player.hp = Math.max(0, player.hp - Math.max(1, Math.round(amount * diff().dmg)));
   player.hurt = 0.25;
   playAudio("hurt");
   shake();
@@ -670,8 +949,8 @@ function updateThing(t, dt, cam) {
     if (dist > 0.5) return;
     if (t.kind === "medkit" && player.hp >= MAX_HP) return;
     if (t.kind === "ammo" && player.ammo >= MAX_AMMO) return;
-    if (t.kind === "medkit") player.hp = Math.min(MAX_HP, player.hp + 25);
-    if (t.kind === "ammo") player.ammo = Math.min(MAX_AMMO, player.ammo + 8);
+    if (t.kind === "medkit") player.hp = Math.min(MAX_HP, player.hp + diff().medkit);
+    if (t.kind === "ammo") player.ammo = Math.min(MAX_AMMO, player.ammo + diff().ammoBox);
     playAudio("pickup");
     remove(t);
     return;
@@ -690,18 +969,22 @@ function updateThing(t, dt, cam) {
   }
   var ux = dx / (dist || 1);
   var uy = dy / (dist || 1);
-  var speed = KINDS[t.kind].speed * dt;
+  // Monsters get a little quicker on deeper floors
+  var depthBoost = 1 + Math.min(0.3, (game.floor - 1) * 0.03);
+  var speed = KINDS[t.kind].speed * diff().speed * depthBoost * dt;
   t.cool -= dt;
 
-  if (t.kind === "grunt") {
-    if (dist > 0.75 && t.atk <= 0) {
+  if (t.kind === "grunt" || t.kind === "brute") {
+    var brute = t.kind === "brute";
+    var reach = brute ? 1.15 : 0.95;
+    if (dist > reach - 0.2 && t.atk <= 0) {
       walkToward(t, sees, ux, uy, speed);
-      t.walk += dt * 6;
+      t.walk += dt * (brute ? 4 : 6);
     }
-    if (dist < 0.95 && t.cool <= 0) {
-      t.atk = 0.35;
-      t.cool = 0.9;
-      hurtPlayer(8);
+    if (dist < reach && t.cool <= 0) {
+      t.atk = brute ? 0.45 : 0.35;
+      t.cool = (brute ? 1.3 : 0.9) / diff().fire;
+      hurtPlayer(brute ? 16 : 8);
     }
   }
 
@@ -712,7 +995,7 @@ function updateThing(t, dt, cam) {
       move(t, -ux * speed, -uy * speed, 0.25);
     }
     if (sees && t.cool <= 0 && dist < 10) {
-      t.cool = 1.7 + Math.random();
+      t.cool = (1.7 + Math.random()) / diff().fire;
       t.atk = 0.3;
       var s = addThing("shot", t.x + ux * 0.3, t.y + uy * 0.3);
       s.vx = ux * 4.5;
@@ -733,15 +1016,40 @@ function die() {
   held = {};
   playAudio("over");
   sendGameOver();
+  if (game.mode === "endless") {
+    var reached = game.floor;
+    var isBest = reached > (settings.best[settings.difficulty] || 0);
+    if (isBest) {
+      settings.best[settings.difficulty] = reached;
+      saveSettings();
+    }
+    ui.confirm({
+      text: isBest ? "New best!" : "Game over",
+      info: "Floor " + reached,
+      action: "Again",
+      onDone: function (screen) {
+        screen.close();
+        newGame("endless");
+      },
+      onBack: function (screen) {
+        screen.close();
+        openTitle();
+      },
+    });
+    return;
+  }
   ui.confirm({
     text: "You died",
-    info: "Level " + (game.level + 1),
+    info: "Floor " + game.floor,
     action: "Retry",
     onDone: function (screen) {
       screen.close();
-      loadLevel(game.level);
+      loadLevel(game.def);
     },
-    onBack: stop,
+    onBack: function (screen) {
+      screen.close();
+      openTitle();
+    },
   });
 }
 
@@ -749,26 +1057,32 @@ function finishLevel() {
   game.playing = false;
   held = {};
   playAudio("exit");
-  var next = game.level + 1;
-  if (next >= LEVELS.length) {
+  var next = game.floor + 1;
+  if (game.mode === "campaign" && next > CAMPAIGN_FLOORS) {
+    settings.beaten[settings.difficulty] = true;
+    saveSettings();
     sendGameOver();
     ui.confirm({
       text: "You escaped!",
+      info: diff().name,
       action: "Again",
       onDone: function (screen) {
         screen.close();
-        newGame();
+        newGame("campaign");
       },
-      onBack: stop,
+      onBack: function (screen) {
+        screen.close();
+        openTitle();
+      },
     });
     return;
   }
-  levelStart = { hp: Math.max(player.hp, 50), ammo: Math.max(player.ammo, 12) };
+  levelStart = { hp: Math.max(player.hp, diff().keepHp), ammo: Math.max(player.ammo, 12) };
   ui.result({
-    message: "Level " + (next + 1),
+    message: "Floor " + next,
     type: "done",
     onClose: function () {
-      loadLevel(next);
+      startFloor(next);
     },
   });
 }
@@ -777,15 +1091,19 @@ function openPause() {
   held = {};
   ui.list({
     title: "Paused",
-    items: ["Resume", "Restart level", "How to play", "Quit"],
+    items: ["Resume", "Restart floor", "How to play", "Main menu"],
     onSelect: function (index, screen) {
       if (index === 0) screen.close();
       if (index === 1) {
         screen.close();
-        loadLevel(game.level);
+        loadLevel(game.def);
       }
       if (index === 2) showHelp();
-      if (index === 3) stop();
+      if (index === 3) {
+        ui.closeAll();
+        game.playing = false;
+        openTitle();
+      }
     },
   });
 }
@@ -796,21 +1114,54 @@ function showHelp() {
     text:
       "2/8 walk, 4/6 turn, 1/3 strafe. Hold 5 or OK to shoot. " +
       "Hold 0 for the map. Find the blinking exit on each floor. " +
-      "C pauses.",
+      "Campaign has " + CAMPAIGN_FLOORS + " floors. Endless goes on until you die. " +
+      "Brutes are big and tough, keep your distance. C pauses.",
+  });
+}
+
+function openDifficulty() {
+  ui.list({
+    title: "Difficulty",
+    items: DIFFICULTIES.map(function (d) {
+      return d.name;
+    }),
+    index: settings.difficulty,
+    onSelect: function (index, screen) {
+      settings.difficulty = index;
+      saveSettings();
+      screen.close();
+    },
+  });
+}
+
+function openScores() {
+  ui.list({
+    title: "High scores",
+    items: DIFFICULTIES.map(function (d, i) {
+      var best = settings.best[i] ? "floor " + settings.best[i] : "none";
+      return d.name + ": " + best + (settings.beaten[i] ? " *" : "");
+    }),
+    action: "Back",
+    onSelect: function (index, screen) {
+      screen.close();
+    },
   });
 }
 
 function openTitle() {
+  var items = ["Campaign", "Endless", "Difficulty", "High scores", "How to play"];
   ui.list({
     title: "Grim Bunker",
-    items: ["New game", "How to play"],
+    items: items,
     action: "Select",
     onSelect: function (index, screen) {
-      if (index === 0) {
+      if (index === 0 || index === 1) {
         screen.close();
-        newGame();
+        newGame(index === 0 ? "campaign" : "endless");
       }
-      if (index === 1) showHelp();
+      if (index === 2) openDifficulty();
+      if (index === 3) openScores();
+      if (index === 4) showHelp();
     },
     onBack: stop,
   });
@@ -969,7 +1320,7 @@ function ring(x, y, depth) {
 
 function artFor(t) {
   var walk = Math.floor(t.walk) % 2;
-  if (t.kind === "grunt") return t.dead ? ART.gruntDead : t.atk > 0 ? ART.gruntAtk : walk ? ART.gruntB : ART.gruntA;
+  if (t.kind === "grunt" || t.kind === "brute") return t.dead ? ART.gruntDead : t.atk > 0 ? ART.gruntAtk : walk ? ART.gruntB : ART.gruntA;
   if (t.kind === "orb") return t.dead ? ART.orbDead : t.atk > 0 ? ART.orbAtk : ART.orb;
   if (t.kind === "exit") return Math.floor(clock * 3) % 2 ? ART.exitB : ART.exitA;
   return ART[t.kind];
@@ -1097,10 +1448,11 @@ function renderHud() {
   drawIcon(ICONS.heart, 2, 59);
   drawIcon(ICONS.bullet, 34, 59);
   drawIcon(ICONS.skull, 60, 59);
-  // The level number in a small box on the right
+  // The floor number in a small box on the right
+  var boxLeft = W - 2 - lcd.textWidth(game.floor) - 5;
   for (var y = 57; y < H; y++) {
-    px(86, y, 1);
-    px(94, y, 1);
+    px(boxLeft, y, 1);
+    px(W - 2, y, 1);
   }
 }
 
@@ -1109,7 +1461,7 @@ function renderHudText() {
   lcd.drawText(ctx, String(player.hp), 9, 59);
   lcd.drawText(ctx, String(player.ammo), 39, 59);
   lcd.drawText(ctx, String(game.totalEnemies - game.kills), 67, 59);
-  lcd.drawText(ctx, String(game.level + 1), 89, 59);
+  lcd.drawText(ctx, String(game.floor), W - 2 - lcd.textWidth(game.floor) - 2, 59);
 }
 
 function render() {
