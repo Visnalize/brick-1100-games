@@ -5,8 +5,8 @@ var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
 var ui=window.bridge&&window.bridge.ui;
 var carX,speed,dist,passed,cars,curve,curveDir,day,paused,over,timer,frame,level,started,quota,dayFrame,flags;
 var LEVELS=[{name:'BAIXA',cap:3,rate:0.004,gap:0.8,app:0.0055,quota:30},
-            {name:'MEDIA',cap:5,rate:0.012,gap:0.55,app:0.007,quota:33},
-            {name:'ALTA',cap:7,rate:0.02,gap:0.4,app:0.0085,quota:35}];
+            {name:'MEDIA',cap:5,rate:0.012,gap:0.55,app:0.0095,quota:38},
+            {name:'ALTA',cap:7,rate:0.02,gap:0.4,app:0.013,quota:42}];
 var DAY_LEN=3600; // quadros por dia (~2 min)
 function fg(){return getComputedStyle(document.body).getPropertyValue("--background")||"#1a2410";}
 function bg(){return getComputedStyle(document.body).getPropertyValue("--foreground")||"#c7d6a4";}
