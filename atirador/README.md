@@ -13,6 +13,8 @@ that design, adapting the trigger to the Brick 1100 keypad.
 
 ## How to play
 
+- Choose a background scenario: `7` classic, `8` old west saloon bar table,
+  `9` desert. The saloon is the default.
 - Choose a mode: `1` unlimited bullets, `2` 10 bullets, `3` 60 seconds.
 - The small pistol stays fixed against the right edge; the target moves up and
   down on the left, faster every hit.
