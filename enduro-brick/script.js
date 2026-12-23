@@ -54,17 +54,17 @@ function gameOver(){
 function tick(){
   if(paused||over)return;
   frame++;
-  curve+=curveDir*0.002*(0.4+speed);
+  curve+=curveDir*0.0009*(0.4+speed);
   if(curve>1||curve<-1)curveDir*=-1;
-  carX-=curve*speed*0.012; // curva empurra o carro
+  carX-=curve*speed*0.004; // curva empurra o carro
   if(carX<-1.25||carX>1.25){speed=Math.max(0,speed-0.05);carX=Math.max(-1.35,Math.min(1.35,carX));}
   dist+=speed*9;
   if(dist>=(day+1)*3000)day++;
-  if(Math.random()<0.008+speed*0.013&&cars.length<5)spawn();
+  if(Math.random()<0.006+speed*0.009&&cars.length<4&&!cars.some(function(c){return c.z>0.75;}))spawn();
   for(var i=cars.length-1;i>=0;i--){
-    var c=cars[i];c.z-=(speed-c.sp)*0.008+0.0012;
+    var c=cars[i];c.z-=(speed-c.sp)*0.0055+0.0008;
     if(c.z<0.04){
-      if(Math.abs(c.lane-carX)<0.34&&speed>0.15)return gameOver();
+      if(Math.abs(c.lane-carX)<0.22&&speed>0.15){speed=0.12;document.getElementById('score').textContent=String(passed);cars.splice(i,1);continue;}
       passed++;document.getElementById("score").textContent=String(passed);
       cars.splice(i,1);
     }else if(c.z>1.2)cars.splice(i,1);
@@ -72,8 +72,8 @@ function tick(){
   draw();
 }
 function handleKey(key){
-  if(key===4)carX=Math.max(-1.35,carX-0.16);
-  else if(key===6)carX=Math.min(1.35,carX+0.16);
+  if(key===4)carX=Math.max(-1.35,carX-0.25);
+  else if(key===6)carX=Math.min(1.35,carX+0.25);
   else if(key===2)speed=Math.min(1,speed+0.18);
   else if(key===8)speed=Math.max(0,speed-0.22);
   else if(key===5||key==="ok"){paused=!paused;draw();}
