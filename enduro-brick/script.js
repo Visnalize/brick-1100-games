@@ -4,9 +4,9 @@
 var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
 var ui=window.bridge&&window.bridge.ui;
 var carX,speed,dist,passed,cars,curve,curveDir,day,paused,over,timer,frame,level,started,quota,dayFrame,flags;
-var LEVELS=[{name:'BAIXA',cap:3,rate:0.004,gap:0.8,app:0.0055,quota:30},
-            {name:'MEDIA',cap:5,rate:0.012,gap:0.55,app:0.0095,quota:38},
-            {name:'ALTA',cap:7,rate:0.02,gap:0.4,app:0.013,quota:42}];
+var LEVELS=[{name:'BAIXA',cap:3,rate:0.004,gap:0.8,app:0.0055,quota:24},
+            {name:'MEDIA',cap:5,rate:0.012,gap:0.55,app:0.0095,quota:28},
+            {name:'ALTA',cap:7,rate:0.02,gap:0.4,app:0.013,quota:32}];
 var DAY_LEN=3600; // quadros por dia (~2 min)
 function fg(){return getComputedStyle(document.body).getPropertyValue("--background")||"#1a2410";}
 function bg(){return getComputedStyle(document.body).getPropertyValue("--foreground")||"#c7d6a4";}
@@ -87,11 +87,13 @@ function tick(){
   if(Math.random()<LEVELS[level].rate+speed*0.009&&cars.length<LEVELS[level].cap+3&&!cars.some(function(c){return c.z>LEVELS[level].gap;}))spawn();
   for(var i=cars.length-1;i>=0;i--){
     var c=cars[i];c.z-=(speed-c.sp)*LEVELS[level].app+0.0008;
+    if(c.z<0.14&&Math.abs(c.lane-carX)<0.34&&speed>0.15&&!c.hit){
+      // encostou: recuo lateral + perde velocidade
+      c.hit=true;speed=0.12;if(!flags)quota+=3;
+      carX=Math.max(-1.35,Math.min(1.35,carX+(carX<c.lane?-0.3:0.3)));
+      cars.splice(i,1);continue;
+    }
     if(c.z<0.04){
-      if(Math.abs(c.lane-carX)<0.22&&speed>0.15){
-        speed=0.12;if(!flags)quota+=3; // batida: varios carros te ultrapassam
-        cars.splice(i,1);continue;
-      }
       passed++;if(quota>0)quota--;if(quota===0)flags=true;
       document.getElementById("score").textContent=String(passed);
       cars.splice(i,1);
