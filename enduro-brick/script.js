@@ -4,9 +4,9 @@
 var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
 var ui=window.bridge&&window.bridge.ui;
 var carX,speed,dist,passed,cars,curve,curveDir,day,paused,over,timer,frame,level,started,quota,dayFrame,flags;
-var LEVELS=[{name:'BAIXA',cap:3,rate:0.004,gap:0.8,app:0.0055,quota:12},
-            {name:'MEDIA',cap:5,rate:0.012,gap:0.55,app:0.007,quota:15},
-            {name:'ALTA',cap:7,rate:0.02,gap:0.4,app:0.0085,quota:18}];
+var LEVELS=[{name:'BAIXA',cap:3,rate:0.004,gap:0.8,app:0.0055,quota:30},
+            {name:'MEDIA',cap:5,rate:0.012,gap:0.55,app:0.007,quota:33},
+            {name:'ALTA',cap:7,rate:0.02,gap:0.4,app:0.0085,quota:35}];
 var DAY_LEN=3600; // quadros por dia (~2 min)
 function fg(){return getComputedStyle(document.body).getPropertyValue("--background")||"#1a2410";}
 function bg(){return getComputedStyle(document.body).getPropertyValue("--foreground")||"#c7d6a4";}
@@ -21,8 +21,14 @@ function init(){
   clearInterval(timer);timer=setInterval(tick,50);draw();
 }
 function spawn(){
-  var spread=Math.min(1.15,0.85+day*0.08);
-  cars.push({lane:((Math.random()*3|0)-1)*spread,z:1,sp:0.45+Math.random()*0.3+day*0.03});
+  // padroes do original: sozinho, par diagonal, grupo e bloqueio com brecha
+  var spread=Math.min(1.2,0.9+day*0.08+level*0.05),base=0.4+Math.random()*0.35+day*0.04;
+  function add(lane,z){cars.push({lane:lane*spread,z:z,sp:base+Math.random()*0.12});}
+  var r=Math.random(),lane=(Math.random()*3|0)-1;
+  if(r<0.4)add(lane,1);
+  else if(r<0.65){add(lane,1);add(lane===1?-1:lane+1,0.88);} // par diagonal
+  else if(r<0.85){add(-1,1);add(0,0.9);add(1,0.8);} // grupo em escada
+  else{var gap=(Math.random()*3|0)-1;[-1,0,1].forEach(function(l){if(l!==gap)add(l,1);});add(gap,0.82);} // bloqueio com brecha
 }
 function roadCenter(y){var t=y/64;return 48+curve*t*t*22;}
 function drawCar(x,y,s,dark){
@@ -78,12 +84,12 @@ function tick(){
   carX-=curve*speed*0.004;
   if(carX<-1.25||carX>1.25){speed=Math.max(0,speed-0.05);carX=Math.max(-1.35,Math.min(1.35,carX));}
   dist+=speed*9;
-  if(Math.random()<LEVELS[level].rate+speed*0.009&&cars.length<LEVELS[level].cap&&!cars.some(function(c){return c.z>LEVELS[level].gap;}))spawn();
+  if(Math.random()<LEVELS[level].rate+speed*0.009&&cars.length<LEVELS[level].cap+3&&!cars.some(function(c){return c.z>LEVELS[level].gap;}))spawn();
   for(var i=cars.length-1;i>=0;i--){
     var c=cars[i];c.z-=(speed-c.sp)*LEVELS[level].app+0.0008;
     if(c.z<0.04){
       if(Math.abs(c.lane-carX)<0.22&&speed>0.15){
-        speed=0.12;if(!flags)quota++; // carro te ultrapassa de volta
+        speed=0.12;if(!flags)quota+=3; // batida: varios carros te ultrapassam
         cars.splice(i,1);continue;
       }
       passed++;if(quota>0)quota--;if(quota===0)flags=true;
