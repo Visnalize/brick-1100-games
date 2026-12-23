@@ -1,12 +1,13 @@
 // Enduro - corrida original estilo Enduro para Brick 1100 (ES5)
 var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
 var ui=window.bridge&&window.bridge.ui;
-var carX,speed,dist,passed,cars,curve,curveDir,day,paused,over,timer,frame;
+var carX,speed,dist,passed,cars,curve,curveDir,day,paused,over,timer,frame,level,started;
+var LEVELS=[{name:'BAIXA',cap:3,rate:0.004,gap:0.8,app:0.0055},{name:'MEDIA',cap:5,rate:0.012,gap:0.55,app:0.007},{name:'ALTA',cap:7,rate:0.02,gap:0.4,app:0.0085}];
 function fg(){return getComputedStyle(document.body).getPropertyValue("--background")||"#1a2410";}
 function bg(){return getComputedStyle(document.body).getPropertyValue("--foreground")||"#c7d6a4";}
 function stop(){if(window.bridge)window.bridge.send(window.parent,{event:"stop"});}
 function init(){
-  carX=0;speed=0;dist=0;passed=0;cars=[];curve=0;curveDir=1;day=0;paused=false;over=false;frame=0;
+  carX=0;speed=0;dist=0;passed=0;cars=[];curve=0;curveDir=1;day=0;paused=false;over=false;frame=0;level=1;started=false;
   document.getElementById("score").textContent="0";
   clearInterval(timer);timer=setInterval(tick,50);draw();
 }
@@ -44,6 +45,7 @@ function draw(){
   drawCar(48+carX*34,62,1.05,!night);
   ctx.fillStyle=night?bg():fg();ctx.font="7px monospace";ctx.textAlign="left";
   ctx.fillText((dist/1000).toFixed(1)+"km DIA "+(day+1),2,8);
+  if(!started){ctx.textAlign="center";ctx.fillText("CARROS:",48,26);ctx.fillText("1 BAIXA 2 MEDIA",48,36);ctx.fillText("3 ALTA",48,46);}
   if(paused){ctx.textAlign="center";ctx.fillText("PAUSA",48,34);}
 }
 function gameOver(){
@@ -52,7 +54,7 @@ function gameOver(){
   if(ui)ui.confirm({text:"Fim! "+passed+" carros, "+(dist/1000).toFixed(1)+"km",action:"De novo",onDone:function(s){s.close();init();},onBack:stop});
 }
 function tick(){
-  if(paused||over)return;
+  if(paused||over||!started)return;
   frame++;
   curve+=curveDir*0.0009*(0.4+speed);
   if(curve>1||curve<-1)curveDir*=-1;
@@ -60,9 +62,9 @@ function tick(){
   if(carX<-1.25||carX>1.25){speed=Math.max(0,speed-0.05);carX=Math.max(-1.35,Math.min(1.35,carX));}
   dist+=speed*9;
   if(dist>=(day+1)*3000)day++;
-  if(Math.random()<0.006+speed*0.009&&cars.length<4&&!cars.some(function(c){return c.z>0.75;}))spawn();
+  if(Math.random()<LEVELS[level].rate+speed*0.009&&cars.length<LEVELS[level].cap&&!cars.some(function(c){return c.z>LEVELS[level].gap;}))spawn();
   for(var i=cars.length-1;i>=0;i--){
-    var c=cars[i];c.z-=(speed-c.sp)*0.0055+0.0008;
+    var c=cars[i];c.z-=(speed-c.sp)*LEVELS[level].app+0.0008;
     if(c.z<0.04){
       if(Math.abs(c.lane-carX)<0.22&&speed>0.15){speed=0.12;document.getElementById('score').textContent=String(passed);cars.splice(i,1);continue;}
       passed++;document.getElementById("score").textContent=String(passed);
@@ -72,6 +74,8 @@ function tick(){
   draw();
 }
 function handleKey(key){
+  if(!started&&(key===1||key===2||key===3)){level=key-1;started=true;speed=0.35;draw();return;}
+  if(!started)return;
   if(key===4)carX=Math.max(-1.35,carX-0.25);
   else if(key===6)carX=Math.min(1.35,carX+0.25);
   else if(key===2)speed=Math.min(1,speed+0.18);
