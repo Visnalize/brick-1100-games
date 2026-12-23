@@ -3,7 +3,7 @@
 // the bullet is a tiny dash across the middle, and every hit makes the target faster.
 // On the original phone the side key fired; here OK (or 5) is the trigger.
 var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
-var y,dir,speed,score,shots,bullet,flash,timer,recoil,mode,state,bulletsLeft,timeLeft,hintText,scenario,menuIndex;
+var y,dir,speed,score,shots,bullet,flash,timer,recoil,mode,state,bulletsLeft,timeLeft,hintText,scenario,menuIndex,weapon;
 function fg(){return getComputedStyle(document.body).getPropertyValue("--background")||"#1a2410";}
 function bg(){return getComputedStyle(document.body).getPropertyValue("--foreground")||"#c7d6a4";}
 function stop(){if(window.bridge)window.bridge.send(window.parent,{event:"stop"});}
@@ -18,7 +18,7 @@ function beep(freq,dur){try{
 }catch(e){}}
 function init(){
   y=32;dir=1;speed=1.1;score=0;shots=0;bullet=null;flash=0;recoil=0;
-  mode=1;state="menu";scenario=1;menuIndex=0;bulletsLeft=10;timeLeft=60;
+  mode=1;state="menu";scenario=1;menuIndex=0;weapon=1;bulletsLeft=10;timeLeft=60;
   hintText="2/8 navega 4/6 muda OK";
   clearInterval(timer);timer=setInterval(tick,33);draw();
 }
@@ -37,7 +37,7 @@ function gameOver(){state="over";bullet=null;beep(330,0.3);updateHint();}
 function fire(){
   if(state!=="playing"||bullet)return;
   if(mode===2&&bulletsLeft<=0)return;
-  bullet={x:68};shots++;recoil=3;beep(1200,0.07);
+  bullet={x:68,sp:WEAPONS[weapon].speed};shots++;recoil=WEAPONS[weapon].recoil;beep(1200,0.07);
   if(mode===2){bulletsLeft--;updateHint();}
 }
 function tick(){
@@ -50,7 +50,7 @@ function tick(){
   if(y>50){y=50;dir=-1;}
   if(flash>0)flash--; if(recoil>0)recoil--;
   if(bullet){
-    bullet.x-=5.5;
+    bullet.x-=bullet.sp;
     if(bullet.x<=20){
       if(Math.abs(y-32)<8){
         score++;speed=Math.min(4.5,speed*1.13);flash=6;beep(880,0.12);
@@ -97,6 +97,96 @@ function drawSprite(map,ox,oy,scale){
   }
 }
 
+var WEAPONS=[
+ {name:"PISTOLA",speed:5.5,recoil:3,map:PISTOL},
+ {name:"REVOLVER OESTE",speed:6,recoil:4,map:[
+  "....##............................",
+  "...####...........................",
+  "..#############################...",
+  ".#...........................#o...",
+  "#..ooooooooooooooooooooooooo##o...",
+  ".#####################oooo##o....",
+  "...##......#########ooooooo#......",
+  "....#.....#.......#oooooooo#......",
+  ".....#...#..###..#ooooooooo#......",
+  "......###.#...#.##ooooooooo#......",
+  "...........#...#.#ooooooooo#......",
+  "..........#.....##ooooooooo#......",
+  "..........#......#ooooooooo#......",
+  "...........#....#oooooooooo#......",
+  "...........#...#ooooooooooo#......",
+  "............#.#oooooooooooo#......",
+  "............##ooooooooooooo#......",
+  ".............#ooooooooooooo#......",
+  ".............###############......"]},
+ {name:"SNIPER",speed:9,recoil:5,map:[
+  "..................######..........",
+  ".................#......#.........",
+  "..................######..........",
+  ".....##..............##...........",
+  "....####.............##...........",
+  "..################################",
+  ".#..............................#o",
+  "#..oooooooooooooooooooooooooooo#oo",
+  ".##############################oo.",
+  "...##.....#####################...",
+  "....#....#....................#...",
+  ".....#..#....###.............#o...",
+  "......##....#...#...........#oo...",
+  "...........#.....#.........#ooo...",
+  "..........#.......#.......#oooo...",
+  "..........#........#.....#ooooo...",
+  "...........#......#.....#oooooo...",
+  "...........#.....#.....#ooooooo...",
+  "............#...#.....#oooooooo...",
+  "............#..#.....#ooooooooo...",
+  ".............##.....#oooooooooo...",
+  "...................#ooooooooooo...",
+  "...................############..."]},
+ {name:"ESCOPETA",speed:4.5,recoil:6,map:[
+  ".....##...........................",
+  "....####..........................",
+  "..##############################..",
+  ".#............................#o..",
+  "#..oooooooooooooooooooooooooo#oo..",
+  ".############################oo...",
+  "...##.....###################.....",
+  "....#....#....oooooooooo....#.....",
+  ".....#..#....oooooooooooo..#o.....",
+  "......##....oooooooooooooo#oo.....",
+  "...........################.......",
+  "..........#.......#...............",
+  "..........#........#....#######...",
+  "...........#......#....#oooooo#...",
+  "...........#.....#....#ooooooo#...",
+  "............#...#....#oooooooo#...",
+  "............#..#....#ooooooooo#...",
+  ".............##....#oooooooooo#...",
+  "..................#ooooooooooo#...",
+  "..................#############..."]},
+ {name:"FUZIL",speed:7,recoil:4,map:[
+  ".....##...........##..............",
+  "....####.........####.............",
+  "..##############################..",
+  ".#............................#o..",
+  "#..oooooooooooooooooooooooooo#oo..",
+  "#..o.o.o.o.o.o.o.o.o.o.o.o.o.#oo..",
+  ".############################oo...",
+  "...##.....###################.....",
+  "....#....#..........#........#....",
+  ".....#..#....###...#........#o....",
+  "......##....#...#.#........#oo....",
+  "...........#.....##.......#ooo....",
+  "..........#.......#......#oooo....",
+  "..........#........#....#ooooo....",
+  "...........#......#....#oooooo....",
+  "...........#.....#....#ooooooo....",
+  "............#...#....#oooooooo....",
+  "............#..#....#ooooooooo....",
+  ".............##....#oooooooooo....",
+  "..................#ooooooooooo....",
+  "..................############...."]}
+];
 function mid(){return "rgba(26,36,16,0.35)";}
 var SCENARIOS=["CLASSICO","BAR OESTE","DESERTO","FLORESTA","PRAIA","CIDADE","ESPACO","FUNDO DO MAR","NEVE","CASTELO","NAVIO PIRATA","SELVA","FAZENDA","CIRCO","ESCOLA","ESCRITORIO","ESTADIO","TREM","VULCAO","NATAL"];
 function R(x,y,w,h,c){ctx.fillStyle=c||fg();ctx.fillRect(x,y,w,h);}
@@ -248,21 +338,22 @@ function draw(){
   ctx.fillStyle=fg();ctx.fillRect(13,y-1,2,2);
   ctx.fillStyle=bg();ctx.fillRect(9,y-6,3,2);
   // pistol only, fixed at center-right, 2.5D pixel art
-  drawSprite(PISTOL,73+recoil,25,0.6);
+  drawSprite(WEAPONS[weapon].map,73+recoil,25,0.6);
   if(bullet)ctx.fillRect(bullet.x,30,4,2);
 }
 function handleKey(key){
   if(state==="menu"||state==="over"){
-    if(key==="2")menuIndex=(menuIndex+2)%3;
-    else if(key==="8")menuIndex=(menuIndex+1)%3;
+    if(key==="2")menuIndex=(menuIndex+3)%4;
+    else if(key==="8")menuIndex=(menuIndex+1)%4;
     else if(key==="4"||key==="6"){
       var d=key==="6"?1:-1;
       if(menuIndex===0)scenario=(scenario+d+20)%20;
-      else if(menuIndex===1)mode=((mode-1+d+3)%3)+1;
+      else if(menuIndex===1)weapon=(weapon+d+WEAPONS.length)%WEAPONS.length;
+      else if(menuIndex===2)mode=((mode-1+d+3)%3)+1;
     }
     else if(key==="ok"||key==="5"){
-      if(menuIndex===2||state==="over")start(mode);
-      else menuIndex=(menuIndex+1)%3;
+      if(menuIndex===3||state==="over")start(mode);
+      else menuIndex=(menuIndex+1)%4;
     }
     else if(key==="1"||key==="3")start(Number(key));
     else if(key==="0")init();

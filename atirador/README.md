@@ -19,6 +19,9 @@ that design, adapting the trigger to the Brick 1100 keypad.
   old west saloon bar table (the default), desert, forest, beach, city,
   space, underwater, snow, castle, pirate ship, jungle, farm, circus,
   school, office, stadium, train, volcano and Christmas.
+- Choose a thematic weapon in the menu: pistol, old west revolver (default),
+  sniper (fastest bullet), shotgun, or rifle. Each has its own bullet speed
+  and recoil.
 - Choose a mode in the menu: unlimited bullets, 10 bullets, or 60 seconds.
 - The small pistol stays fixed against the right edge; the target moves up and
   down on the left, faster every hit.
