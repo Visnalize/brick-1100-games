@@ -11,7 +11,7 @@ function init(){
   clearInterval(timer);timer=setInterval(tick,50);draw();
 }
 function spawn(){
-  cars.push({lane:(Math.random()*3|0)-1,z:1,sp:0.25+Math.random()*0.35});
+  cars.push({lane:(Math.random()*3|0)-1,z:1,sp:0.45+Math.random()*0.3});
 }
 function roadCenter(y){var t=y/64;return 48+curve*t*t*22;}
 function drawCar(x,y,s,dark){
@@ -30,7 +30,7 @@ function draw(){
   for(var m=0;m<6;m++){var mx=m*18-4;ctx.beginPath();ctx.moveTo(mx,18);ctx.lineTo(mx+9,6+(m%3)*3);ctx.lineTo(mx+18,18);ctx.fill();}
   // estrada em perspectiva
   for(var y=18;y<64;y+=2){
-    var t=(y-18)/46,c=roadCenter(y),half=4+t*34;
+    var t=(y-18)/46,c=roadCenter(y),half=5+t*41;
     ctx.fillStyle=night?bg():fg();
     ctx.fillRect(c-half,y,2,2);ctx.fillRect(c+half-2,y,2,2);
     if(((y+frame*(1+speed*4))%10)<5)ctx.fillRect(c-1,y,2,2);
@@ -38,10 +38,10 @@ function draw(){
   // carros rivais (longe -> perto)
   var sorted=cars.slice().sort(function(a,b){return b.z-a.z;});
   for(var i=0;i<sorted.length;i++){
-    var c=sorted[i],t=1-c.z,y=20+t*t*42,x=roadCenter(y)+c.lane*(3+t*24);
-    if(!fog||t>0.45)drawCar(x,y,0.25+t*1.15,!night);
+    var c=sorted[i],t=1-c.z,y=20+t*t*42,x=roadCenter(y)+c.lane*(3+t*27);
+    if(!fog||t>0.45)drawCar(x,y,0.18+t*0.85,!night);
   }
-  drawCar(48+carX*30,62,1.25,!night);
+  drawCar(48+carX*34,62,1.05,!night);
   ctx.fillStyle=night?bg():fg();ctx.font="7px monospace";ctx.textAlign="left";
   ctx.fillText((dist/1000).toFixed(1)+"km DIA "+(day+1),2,8);
   if(paused){ctx.textAlign="center";ctx.fillText("PAUSA",48,34);}
@@ -60,11 +60,11 @@ function tick(){
   if(carX<-1.25||carX>1.25){speed=Math.max(0,speed-0.05);carX=Math.max(-1.35,Math.min(1.35,carX));}
   dist+=speed*9;
   if(dist>=(day+1)*3000)day++;
-  if(Math.random()<0.012+speed*0.02&&cars.length<7)spawn();
+  if(Math.random()<0.008+speed*0.013&&cars.length<5)spawn();
   for(var i=cars.length-1;i>=0;i--){
-    var c=cars[i];c.z-=(speed-c.sp)*0.012+0.002;
+    var c=cars[i];c.z-=(speed-c.sp)*0.008+0.0012;
     if(c.z<0.04){
-      if(Math.abs(c.lane-carX)<0.55&&speed>0.15)return gameOver();
+      if(Math.abs(c.lane-carX)<0.34&&speed>0.15)return gameOver();
       passed++;document.getElementById("score").textContent=String(passed);
       cars.splice(i,1);
     }else if(c.z>1.2)cars.splice(i,1);
@@ -72,8 +72,8 @@ function tick(){
   draw();
 }
 function handleKey(key){
-  if(key===4)carX=Math.max(-1.35,carX-0.22);
-  else if(key===6)carX=Math.min(1.35,carX+0.22);
+  if(key===4)carX=Math.max(-1.35,carX-0.16);
+  else if(key===6)carX=Math.min(1.35,carX+0.16);
   else if(key===2)speed=Math.min(1,speed+0.18);
   else if(key===8)speed=Math.max(0,speed-0.22);
   else if(key===5||key==="ok"){paused=!paused;draw();}
