@@ -11,3 +11,5 @@ canvas {
   height: 100%;
   image-rendering: pixelated;
 }
+
+canvas{filter:grayscale(1) contrast(1.6) brightness(1.02);}

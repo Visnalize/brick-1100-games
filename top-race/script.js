@@ -308,8 +308,8 @@ function draw(){
  }
  // road: clear trapezoid segments, grass bands, curbs, dashes
  var horizon=26+Math.sin(totalDist*0.004)*3;
- for(var s2=0;s2<112;s2++){
-   var z0=s2/112,z1=(s2+1)/112;
+ for(var s2=0;s2<40;s2++){
+   var z0=s2/40,z1=(s2+1)/40;
    var y0=horizon+Math.pow(z0,1.7)*(65-horizon);
    var y1=horizon+Math.pow(z1,1.7)*(65-horizon);
    var d0=totalDist+(1-z0)*900;
@@ -482,5 +482,5 @@ document.addEventListener("keydown",function(e){
  if(k==="5"&&!paused&&(nitro>0||mode!==0)&&nitroT===0){if(mode===0)nitro--;nitroT=110;msg="NITRO!";msgT=40;beep(1200,0.2);}
 });
 document.addEventListener("keyup",function(e){keys[e.key]=false;});
-setInterval(tick,33);
+setInterval(tick,50);
 })();
