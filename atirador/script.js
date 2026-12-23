@@ -344,15 +344,15 @@ function draw(){
     // bullet adapts to the scenario: halo + contrasting core + tracer
     var busy=[1,5,6,7,11,13,15,16,17,19].indexOf(scenario)>=0;
     ctx.fillStyle=busy?fg():bg();
-    ctx.fillRect(bullet.x-1,28,16,6);
+    ctx.fillRect(bullet.x-1,29,15,4);
     ctx.fillStyle=busy?bg():fg();
-    ctx.fillRect(bullet.x,30,5,2);
+    ctx.fillRect(bullet.x,30,4,1);
     ctx.fillStyle=busy?"rgba(199,214,164,0.7)":"rgba(26,36,16,0.55)";
-    ctx.fillRect(bullet.x+6,30,4,2);
+    ctx.fillRect(bullet.x+5,30,4,1);
     ctx.fillStyle=busy?"rgba(199,214,164,0.35)":"rgba(26,36,16,0.25)";
-    ctx.fillRect(bullet.x+11,30,4,2);
+    ctx.fillRect(bullet.x+10,30,4,1);
     if(bullet.x>58){ctx.fillStyle=busy?bg():fg();
-      ctx.fillRect(66,27,4,1);ctx.fillRect(66,34,4,1);ctx.fillRect(63,30,4,2);}
+      ctx.fillRect(66,27,4,1);ctx.fillRect(66,34,4,1);ctx.fillRect(63,30,4,1);}
   }
 }
 function handleKey(key){
