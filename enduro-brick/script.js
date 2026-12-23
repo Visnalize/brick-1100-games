@@ -60,17 +60,17 @@ function draw(){
   }
   drawCar(48+carX*34,62,1.05,!night);
   ctx.fillStyle=night?bg():fg();ctx.font="7px monospace";ctx.textAlign="left";
-  ctx.fillText((dist/1000).toFixed(1)+"km DIA "+(day+1)+" "+ph,2,8);
+  ctx.fillText((dist/1000).toFixed(1)+"mi DIA "+(day+1)+" "+ph+(day>=4?" TROFEU":""),2,8);
   ctx.textAlign="right";
   ctx.fillText(flags?"BANDEIRAS!":"FALTAM "+quota,94,8);
   if(!started){ctx.textAlign="center";ctx.fillText("CARROS:",48,26);ctx.fillText("1 BAIXA 2 MEDIA",48,36);ctx.fillText("3 ALTA",48,46);}
   if(paused){ctx.textAlign="center";ctx.fillText("PAUSA",48,34);}
-  if(over){ctx.textAlign="center";ctx.fillText("FIM DO DIA",48,30);ctx.fillText(passed+" carros "+(dist/1000).toFixed(1)+"km",48,40);}
+  if(over){ctx.textAlign="center";ctx.fillText("FIM DO DIA",48,30);ctx.fillText(passed+" carros "+(dist/1000).toFixed(1)+"mi",48,40);}
 }
 function gameOver(){
   over=true;clearInterval(timer);draw();
   if(window.bridge)window.bridge.send(window.parent,{event:"progress",data:{type:"over"}});
-  if(ui)ui.confirm({text:"Fim! Dia "+(day+1)+", "+passed+" carros, "+(dist/1000).toFixed(1)+"km",action:"De novo",onDone:function(s){s.close();init();},onBack:stop});
+  if(ui)ui.confirm({text:"Fim! Dia "+(day+1)+", "+passed+" carros, "+(dist/1000).toFixed(1)+"mi",action:"De novo",onDone:function(s){s.close();init();},onBack:stop});
 }
 function tick(){
   if(paused||over||!started)return;
