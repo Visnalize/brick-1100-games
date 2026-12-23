@@ -330,6 +330,7 @@ function draw(){
   drawBackground();
   ctx.fillStyle="rgba(26,36,16,0.35)";
   ctx.beginPath();ctx.arc(16,y+2,8,0,7);ctx.fill();
+  ctx.fillStyle=bg();ctx.beginPath();ctx.arc(14,y,9,0,7);ctx.fill();
   ctx.fillStyle=flash>0?bg():fg();
   ctx.beginPath();ctx.arc(14,y,8,0,7);ctx.fill();
   ctx.fillStyle=bg();ctx.beginPath();ctx.arc(14,y,6,0,7);ctx.fill();
@@ -339,7 +340,20 @@ function draw(){
   ctx.fillStyle=bg();ctx.fillRect(9,y-6,3,2);
   // pistol only, fixed at center-right, 2.5D pixel art
   drawSprite(WEAPONS[weapon].map,73+recoil,25,0.6);
-  if(bullet)ctx.fillRect(bullet.x,30,4,2);
+  if(bullet){
+    // bullet adapts to the scenario: halo + contrasting core + tracer
+    var busy=[1,5,6,7,11,13,15,16,17,19].indexOf(scenario)>=0;
+    ctx.fillStyle=busy?fg():bg();
+    ctx.fillRect(bullet.x-1,28,16,6);
+    ctx.fillStyle=busy?bg():fg();
+    ctx.fillRect(bullet.x,30,5,2);
+    ctx.fillStyle=busy?"rgba(199,214,164,0.7)":"rgba(26,36,16,0.55)";
+    ctx.fillRect(bullet.x+6,30,4,2);
+    ctx.fillStyle=busy?"rgba(199,214,164,0.35)":"rgba(26,36,16,0.25)";
+    ctx.fillRect(bullet.x+11,30,4,2);
+    if(bullet.x>58){ctx.fillStyle=busy?bg():fg();
+      ctx.fillRect(66,27,4,1);ctx.fillRect(66,34,4,1);ctx.fillRect(63,30,4,2);}
+  }
 }
 function handleKey(key){
   if(state==="menu"||state==="over"){
