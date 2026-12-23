@@ -11,6 +11,21 @@ var DAY_LEN=3600; // quadros por dia (~2 min)
 function fg(){return getComputedStyle(document.body).getPropertyValue("--background")||"#1a2410";}
 function bg(){return getComputedStyle(document.body).getPropertyValue("--foreground")||"#c7d6a4";}
 function stop(){if(window.bridge)window.bridge.send(window.parent,{event:"stop"});}
+var AC=null;
+function beep(freq,dur,type,vol){try{
+  AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+  var o=AC.createOscillator(),g=AC.createGain();
+  o.type=type||"square";o.frequency.value=freq;
+  g.gain.setValueAtTime(vol||0.08,AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);
+  o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur);
+}catch(e){}}
+function playAudio(id){
+  if(id==="crash")beep(90,0.35,"sawtooth",0.15);
+  else if(id==="pass")beep(880,0.1,"square",0.05);
+  else if(id==="flag"){beep(660,0.15);setTimeout(function(){beep(990,0.25);},150);}
+  else if(id==="over"){beep(440,0.2);setTimeout(function(){beep(330,0.35);},200);}
+}
 function phase(){var t=dayFrame/DAY_LEN;
   if(t<0.15)return"AMANHECER"; if(t<0.4)return"DIA"; if(t<0.55)return"GELO";
   if(t<0.7)return"ENTARDECER"; if(t<0.85)return"NOITE"; return"NEBLINA";}
@@ -68,7 +83,7 @@ function draw(){
   if(over){ctx.textAlign="center";ctx.fillText("FIM DO DIA",48,30);ctx.fillText(passed+" carros "+(dist/1000).toFixed(1)+"mi",48,40);}
 }
 function gameOver(){
-  over=true;clearInterval(timer);draw();
+  over=true;clearInterval(timer);playAudio("over");draw();
   if(window.bridge)window.bridge.send(window.parent,{event:"progress",data:{type:"over"}});
   if(ui)ui.confirm({text:"Fim! Dia "+(day+1)+", "+passed+" carros, "+(dist/1000).toFixed(1)+"mi",action:"De novo",onDone:function(s){s.close();init();},onBack:stop});
 }
@@ -89,12 +104,12 @@ function tick(){
     var c=cars[i];c.z-=(speed-c.sp)*LEVELS[level].app+0.0008;
     if(c.z<0.14&&Math.abs(c.lane-carX)<0.34&&speed>0.15&&!c.hit){
       // encostou: recuo lateral + perde velocidade
-      c.hit=true;speed=0.12;if(!flags)quota+=3;
+      c.hit=true;speed=0.12;playAudio("crash");if(!flags)quota+=3;
       carX=Math.max(-1.35,Math.min(1.35,carX+(carX<c.lane?-0.3:0.3)));
       cars.splice(i,1);continue;
     }
     if(c.z<0.04){
-      passed++;if(quota>0)quota--;if(quota===0)flags=true;
+      passed++;if(quota>0)quota--;if(quota===0&&!flags){flags=true;playAudio("flag");}else playAudio("pass");
       document.getElementById("score").textContent=String(passed);
       cars.splice(i,1);
     }else if(c.z>1.2)cars.splice(i,1);
