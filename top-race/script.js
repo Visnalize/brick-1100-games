@@ -248,20 +248,27 @@ function draw(){
    ctx.fillText("OK voltar",48,63);ctx.textAlign="left";return;
  }
  if(state==="menu"){
-   ctx.fillStyle=bg();ctx.fillRect(0,0,96,65);ctx.fillStyle=fg();
-   ctx.textAlign="center";ctx.font="bold 11px monospace";
-   ctx.fillText("TOP RACE",48,11);
-   ctx.font="7px monospace";
+   ctx.fillStyle=bg();ctx.fillRect(0,0,96,65);
+   // Nokia-style text menu: header bar, numbered list, scrollbar, softkeys
+   ctx.fillStyle=fg();ctx.fillRect(0,0,96,10);
+   ctx.fillStyle=bg();ctx.textAlign="left";ctx.font="bold 8px monospace";
+   ctx.fillText("Top Race",3,8);
+   ctx.textAlign="right";ctx.fillText((menuRow+1)+"/14",93,8);ctx.textAlign="left";
+   ctx.fillStyle=fg();ctx.font="7px monospace";
    var rows=["MODO: "+["ARCADE","SANDBOX","CONTRA TEMPO"][mode],"CONTROLE: "+(cpuMode?"CPU (ASSISTIR)":"JOGADOR"),"JOGADOR: "+player,"CARRO: "+CARS[car].name,"PAIS: "+TRACKS[track],"DIFICULDADE: "+DIFFS[diff],"VOLTAS: "+[1,3,5,"SEM LIMITE"][lapSel],"CLIMA: "+WEATHERS[weather],"GASOLINA: "+(mode===1||!fuelLimit?"SEM LIMITE":"COM LIMITE"),"VELOCIMETRO: "+(unitMph?"MPH":"KM/H"),"SOM: "+(soundOn?"LIGADO":"DESLIGADO"),"RECORDES","MANUAL","INICIAR"];
-   var start=Math.max(0,Math.min(menuRow-3,rows.length-7));
-   for(var i=0;i<7;i++){var ri=start+i;
-     if(ri===menuRow)ctx.fillRect(4,15+i*7,88,7);
+   var start=Math.max(0,Math.min(menuRow-3,rows.length-6));
+   for(var i=0;i<6;i++){var ri=start+i;
+     if(ri===menuRow)ctx.fillRect(0,12+i*7,90,7);
      ctx.fillStyle=ri===menuRow?bg():fg();
-     ctx.fillText(rows[ri],48,20+i*7);
+     ctx.fillText((ri+1)+". "+rows[ri],3,17+i*7);
      ctx.fillStyle=fg();
    }
-   var c=CARS[car];
-   ctx.fillText(best?("RECORDE "+best.player+" P"+best.pos+" "+best.time.toFixed(1)+"s"):("JOGADOR "+player),48,63);
+   ctx.fillRect(92,12,2,42);
+   ctx.fillRect(91,12+Math.round(36*menuRow/13),4,6);
+   ctx.fillRect(0,55,96,1);
+   ctx.font="bold 7px monospace";
+   ctx.fillText("Selecionar",2,63);
+   ctx.textAlign="right";ctx.fillText("Voltar",94,63);ctx.textAlign="left";
    
    return;
  }
