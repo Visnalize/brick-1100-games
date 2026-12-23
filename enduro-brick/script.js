@@ -1,4 +1,4 @@
-// Enduro Brick - corrida original estilo Enduro para Brick 1100 (ES5)
+// Enduro - corrida original estilo Enduro para Brick 1100 (ES5)
 var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
 var ui=window.bridge&&window.bridge.ui;
 var carX,speed,dist,passed,cars,curve,curveDir,day,paused,over,timer,frame;
