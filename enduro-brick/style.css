@@ -1,0 +1,5 @@
+*{box-sizing:border-box;margin:0;padding:0}
+body{height:100vh;display:flex;flex-direction:column;background:var(--foreground,#c7d6a4);color:var(--background,#1a2410);font-family:inherit;overflow:hidden}
+#hud{display:flex;justify-content:space-between;padding:2vh 4vw;font-size:7vh;font-weight:bold;border-bottom:.6vh solid var(--background,#1a2410)}
+#game{flex:1;width:100%;image-rendering:pixelated}
+#hint{text-align:center;font-size:5.5vh;padding:1.5vh;border-top:.6vh solid var(--background,#1a2410)}
