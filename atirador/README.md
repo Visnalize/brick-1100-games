@@ -13,11 +13,13 @@ that design, adapting the trigger to the Brick 1100 keypad.
 
 ## How to play
 
-- Choose one of 20 background scenarios with `4`/`6` in the menu: classic,
+- Selection menu before starting, like the other games in this repository:
+  `2`/`8` navigate, `4`/`6` change the option, `OK` confirms/starts.
+- Choose one of 20 background scenarios in the menu: classic,
   old west saloon bar table (the default), desert, forest, beach, city,
   space, underwater, snow, castle, pirate ship, jungle, farm, circus,
   school, office, stadium, train, volcano and Christmas.
-- Choose a mode: `1` unlimited bullets, `2` 10 bullets, `3` 60 seconds.
+- Choose a mode in the menu: unlimited bullets, 10 bullets, or 60 seconds.
 - The small pistol stays fixed against the right edge; the target moves up and
   down on the left, faster every hit.
 - Press `OK` (or `5`) to fire. The bullet is a tiny hyphen dash flying across

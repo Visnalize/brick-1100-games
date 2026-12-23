@@ -3,7 +3,7 @@
 // the bullet is a tiny dash across the middle, and every hit makes the target faster.
 // On the original phone the side key fired; here OK (or 5) is the trigger.
 var canvas=document.getElementById("game"),ctx=canvas.getContext("2d");
-var y,dir,speed,score,shots,bullet,flash,timer,recoil,mode,state,bulletsLeft,timeLeft,hintText,scenario;
+var y,dir,speed,score,shots,bullet,flash,timer,recoil,mode,state,bulletsLeft,timeLeft,hintText,scenario,menuIndex;
 function fg(){return getComputedStyle(document.body).getPropertyValue("--background")||"#1a2410";}
 function bg(){return getComputedStyle(document.body).getPropertyValue("--foreground")||"#c7d6a4";}
 function stop(){if(window.bridge)window.bridge.send(window.parent,{event:"stop"});}
@@ -18,8 +18,8 @@ function beep(freq,dur){try{
 }catch(e){}}
 function init(){
   y=32;dir=1;speed=1.1;score=0;shots=0;bullet=null;flash=0;recoil=0;
-  mode=1;state="menu";scenario=1;bulletsLeft=10;timeLeft=60;
-  hintText="2/20 BAR OESTE 4/6";
+  mode=1;state="menu";scenario=1;menuIndex=0;bulletsLeft=10;timeLeft=60;
+  hintText="2/8 navega 4/6 muda OK";
   clearInterval(timer);timer=setInterval(tick,33);draw();
 }
 function start(m){
@@ -27,7 +27,7 @@ function start(m){
   bulletsLeft=10;timeLeft=60;updateHint();
 }
 function updateHint(){
-  if(state==="menu")hintText=(scenario+1)+"/20 "+SCENARIOS[scenario]+" 4/6";
+  if(state==="menu")hintText="2/8 navega 4/6 muda OK";
   else if(state==="over")hintText="FIM "+score+" - 1/2/3 de novo";
   else if(mode===2)hintText="balas: "+bulletsLeft;
   else if(mode===3)hintText="tempo: "+Math.ceil(timeLeft)+"s";
@@ -252,11 +252,23 @@ function draw(){
   if(bullet)ctx.fillRect(bullet.x,30,4,2);
 }
 function handleKey(key){
-  if(key==="4"){scenario=(scenario+19)%20;updateHint();}
-  else if(key==="6"){scenario=(scenario+1)%20;updateHint();}
-  else if(key==="7"||key==="8"||key==="9"){scenario=Number(key)-7;updateHint();}
-  else if(key==="1"||key==="2"||key==="3"){if(state!=="playing")start(Number(key));}
-  else if(key==="ok"||key==="5")fire();
+  if(state==="menu"||state==="over"){
+    if(key==="2")menuIndex=(menuIndex+2)%3;
+    else if(key==="8")menuIndex=(menuIndex+1)%3;
+    else if(key==="4"||key==="6"){
+      var d=key==="6"?1:-1;
+      if(menuIndex===0)scenario=(scenario+d+20)%20;
+      else if(menuIndex===1)mode=((mode-1+d+3)%3)+1;
+    }
+    else if(key==="ok"||key==="5"){
+      if(menuIndex===2||state==="over")start(mode);
+      else menuIndex=(menuIndex+1)%3;
+    }
+    else if(key==="1"||key==="3")start(Number(key));
+    else if(key==="0")init();
+    updateHint();return;
+  }
+  if(key==="ok"||key==="5")fire();
   else if(key==="0")init();
 }
 if(window.bridge){
